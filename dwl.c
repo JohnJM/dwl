@@ -448,6 +448,7 @@ static void tcl(Monitor *m);
 /* variables */
 static pid_t child_pid = -1;
 static int locked;
+static int mapping; /* setting up a new window, see arrange() */
 static uint32_t locked_mods = 0;
 static void *exclusive_focus;
 static Client *focused_client;
@@ -686,8 +687,13 @@ arrange(Monitor *m)
 		}
 	}
 	/* dwm's reset condition (n < monoclemode || n >= monoclemode) is always
-	 * true, so a manual setlayout() only lasts for one arrange */
-	m->manualswitch = 0;
+	 * true, so a manual setlayout() only lasts for one arrange. dwm arranges
+	 * once for a new window; dwl arranges several times while setting one
+	 * up (arrange(oldmon) on the xdg initial commit, then setfullscreen()
+	 * and setfloating() from setmon() on map). Those keep the flag and
+	 * mapnotify() consumes it once, so the manual choice survives the map */
+	if (!mapping)
+		m->manualswitch = 0;
 
 	strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, sizeof(m->ltsymbol));
 
@@ -1216,7 +1222,9 @@ commitnotify(struct wl_listener *listener, void *data)
 		if (c->mon) {
 			client_set_scale(client_surface(c), c->mon->wlr_output->scale);
 		}
+		mapping = 1; /* this arrange(oldmon) has no dwm counterpart */
 		setmon(c, NULL, 0); /* Make sure to reapply rules in mapnotify() */
+		mapping = 0;
 
 		wlr_xdg_toplevel_set_wm_capabilities(c->surface.xdg->toplevel,
 				WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN);
@@ -2356,6 +2364,8 @@ mapnotify(struct wl_listener *listener, void *data)
 		.title = client_get_title(c),
 	};
 
+	mapping = 1; /* the arranges below count as one, see arrange() */
+
 	/* Create scene tree for this client and its border */
 	c->scene = client_surface(c)->data = wlr_scene_tree_create(layers[LyrTile]);
 	/* Enabled later by a call to arrange() */
@@ -2423,6 +2433,10 @@ unset_fullscreen:
 		if (w != c && w != p && w->isfullscreen && m == w->mon && (w->tags & c->tags))
 			setfullscreen(w, 0);
 	}
+
+	mapping = 0;
+	if (c->mon) /* dwm's single arrange in manage() consumes the flag */
+		c->mon->manualswitch = 0;
 }
 
 void
