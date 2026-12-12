@@ -910,6 +910,7 @@ buttonpress(struct wl_listener *listener, void *data)
 	Arg arg = {0};
 	Client *c = NULL;
 	LayerSurface *l = NULL;
+	Monitor *m;
 	const Button *b;
 
 	wlr_idle_notifier_v1_notify_activity(idle_notifier, seat);
@@ -922,7 +923,12 @@ buttonpress(struct wl_listener *listener, void *data)
 	switch (event->state) {
 	case WL_POINTER_BUTTON_STATE_PRESSED:
 		cursor_mode = CurPressed;
-		selmon = xytomon(cursor->x, cursor->y);
+		/* as dwm's buttonpress(): a click on another monitor selects it
+		 * and focuses its top client, also on its bar or empty area */
+		if ((m = xytomon(cursor->x, cursor->y)) && m != selmon) {
+			selmon = m;
+			focusclient(focustop(selmon), 0);
+		}
 		if (locked)
 			break;
 
