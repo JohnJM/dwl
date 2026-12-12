@@ -3338,7 +3338,10 @@ spawn(const Arg *arg)
 
 void spawnscratch(const Arg *arg)
 {
+	/* same child setup as spawn(): stdin from /dev/null, not the status fifo */
 	if (fork() == 0) {
+		close(STDIN_FILENO);
+		open("/dev/null", O_RDWR);
 		dup2(STDERR_FILENO, STDOUT_FILENO);
 		setsid();
 		execvp(((char **)arg->v)[1], ((char **)arg->v)+1);
