@@ -436,6 +436,11 @@ static void xytonode(double x, double y, struct wlr_surface **psurface,
 		Client **pc, LayerSurface **pl, double *nx, double *ny);
 static void zoom(const Arg *arg);
 
+/* layouts defined in files included from config.h */
+static void dwindle(Monitor *m);
+static void fibonacci(Monitor *m, int s);
+static void spiral(Monitor *m);
+
 /* variables */
 static pid_t child_pid = -1;
 static int locked;
