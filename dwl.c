@@ -440,6 +440,7 @@ static void zoom(const Arg *arg);
 static void dwindle(Monitor *m);
 static void fibonacci(Monitor *m, int s);
 static void spiral(Monitor *m);
+static void tcl(Monitor *m);
 
 /* variables */
 static pid_t child_pid = -1;

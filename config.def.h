@@ -40,6 +40,7 @@ static const Rule rules[] = {
 
 /* layout(s) */
 #include "fibonacci.c"
+#include "tcl.c"
 static const Layout layouts[] = {
 	/* symbol     arrange function */
 	{ "[]=",      tile },
@@ -47,6 +48,7 @@ static const Layout layouts[] = {
 	{ "[M]",      monocle },
 	{ "[@]",      spiral },
 	{ "[\\]",     dwindle },
+	{ "|||",      tcl },
 };
 
 /* monitors */
