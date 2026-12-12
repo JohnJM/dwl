@@ -73,7 +73,9 @@ autostart=${DWL_AUTOSTART:-${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart}
 set --
 if [ -f "$autostart" ] && [ -x "$autostart" ]; then
 	export DWL_AUTOSTART="$autostart"
-	set -- -s 'exec "$DWL_AUTOSTART"'
+	# dwl closes the stdin of this command: give it /dev/null, or the first
+	# file a program started from the autostart opens would become its stdin
+	set -- -s 'exec "$DWL_AUTOSTART" </dev/null'
 else
 	msg="autostart $autostart is missing or not executable, starting dwl without it"
 	printf 'dwl-session: %s\n' "$msg" >&2
