@@ -4171,10 +4171,19 @@ void
 activatex11(struct wl_listener *listener, void *data)
 {
 	Client *c = wl_container_of(listener, c, activate);
+	struct wlr_surface *surface = client_surface(c);
 
-	/* Only "managed" windows can be activated */
-	if (!client_is_unmanaged(c))
-		wlr_xwayland_surface_activate(c->surface.xwayland, 1);
+	/* as dwm's clientmessage() for _NET_ACTIVE_WINDOW: the window never
+	 * gets focus this way, it is marked urgent unless it is the focused
+	 * client, like urgent() does for xdg-activation */
+	if (client_is_unmanaged(c) || c == focustop(selmon) || c->isurgent)
+		return;
+
+	c->isurgent = 1;
+	drawbars();
+
+	if (surface && surface->mapped)
+		client_set_border_color(c, (float[])COLOR(colors[SchemeUrg][ColBorder]));
 }
 
 void
