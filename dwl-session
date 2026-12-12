@@ -1,0 +1,71 @@
+#!/bin/sh
+# dwl-session: start dwl as a login session.
+#
+# Run it from a tty login shell (exec dwl-session in ~/.bash_profile), or
+# pick "dwl" in a display manager (dwl.desktop runs this script).
+#
+# - dwl's stdin is the FIFO $XDG_RUNTIME_DIR/dwl-status. Every line written
+#   to it becomes the bar status (see autostart.example).
+# - dwl runs $DWL_AUTOSTART (default ~/.config/dwl/autostart) with -s.
+#   Programs started from it are ended by dwl when it exits.
+# - Output goes to ${XDG_STATE_HOME:-~/.local/state}/dwl.log. The log of the
+#   previous run is kept as dwl.log.old.
+# - DWL_DEBUG=1 dwl-session (any non-empty value) passes -d to dwl.
+
+set -u
+
+die() {
+	printf 'dwl-session: %s\n' "$*" >&2
+	exit 1
+}
+
+[ -n "${XDG_RUNTIME_DIR-}" ] ||
+	die "XDG_RUNTIME_DIR is not set (log in through logind/pam_systemd, or set it yourself)"
+[ -d "$XDG_RUNTIME_DIR" ] ||
+	die "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR is not a directory"
+command -v dwl >/dev/null 2>&1 || die "dwl not found in PATH"
+
+# One session per user: the status FIFO and the log are shared. The pid file
+# holds dwl's pid, because exec below keeps this script's pid.
+pidfile=$XDG_RUNTIME_DIR/dwl-session.pid
+pid=
+[ -r "$pidfile" ] && read -r pid <"$pidfile"
+case $pid in
+''|*[!0-9]*) ;;
+*)
+	[ "$(ps -o comm= -p "$pid" 2>/dev/null)" = dwl ] &&
+		die "dwl is already running (pid $pid); quit it before starting another session"
+	;;
+esac
+
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl XDG_SESSION_DESKTOP=dwl
+export QT_QPA_PLATFORM="wayland;xcb"
+export _JAVA_AWT_WM_NONREPARENTING=1
+
+# NVIDIA driver (open or closed kernel module); skipped when it is not loaded.
+if [ -e /proc/driver/nvidia/version ]; then
+	export GBM_BACKEND=nvidia-drm __GLX_VENDOR_LIBRARY_NAME=nvidia LIBVA_DRIVER_NAME=nvidia
+	# Invisible or corrupted cursor:
+	#export WLR_NO_HARDWARE_CURSORS=1
+	# Rendering problems with the default GLES2 renderer:
+	#export WLR_RENDERER=vulkan
+fi
+
+# Status FIFO. A stale regular file (or anything else) at the path is replaced.
+fifo=$XDG_RUNTIME_DIR/dwl-status
+if [ ! -p "$fifo" ]; then
+	{ rm -f "$fifo" && mkfifo -m 600 "$fifo"; } || die "cannot create FIFO $fifo"
+fi
+
+logdir=${XDG_STATE_HOME:-$HOME/.local/state}
+log=$logdir/dwl.log
+mkdir -p "$logdir" || die "cannot create log directory $logdir"
+[ -f "$log" ] && mv -f "$log" "$log.old"
+
+autostart=${DWL_AUTOSTART:-${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart}
+
+echo "$$" >"$pidfile" || die "cannot write $pidfile"
+
+# <> opens the FIFO read-write: the open does not block waiting for a writer,
+# and dwl never sees end-of-file when the status program exits or restarts.
+exec dwl ${DWL_DEBUG:+-d} -s "$autostart" <>"$fifo" >"$log" 2>&1
