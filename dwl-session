@@ -43,6 +43,23 @@ export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl XDG_SESSION_DESKTOP=dwl
 export QT_QPA_PLATFORM="wayland;xcb"
 export _JAVA_AWT_WM_NONREPARENTING=1
 
+# Keyboard layout. Xorg takes it from the file localectl set-x11-keymap
+# writes; dwl (libxkbcommon) only knows XKB_DEFAULT_*. Use the same layout
+# unless the environment or xkb_rules in config.h already choose one.
+kbconf=/etc/X11/xorg.conf.d/00-keyboard.conf
+xkbopt() {
+	sed -n 's/^[[:space:]]*Option[[:space:]]*"'"$1"'"[[:space:]]*"\([^"]*\)".*/\1/p' "$kbconf" | tail -n 1
+}
+if [ -z "${XKB_DEFAULT_LAYOUT-}" ] && [ -r "$kbconf" ]; then
+	kb=$(xkbopt XkbLayout)
+	if [ -n "$kb" ]; then
+		export XKB_DEFAULT_LAYOUT="$kb"
+		kb=$(xkbopt XkbModel); [ -n "$kb" ] && export XKB_DEFAULT_MODEL="$kb"
+		kb=$(xkbopt XkbVariant); [ -n "$kb" ] && export XKB_DEFAULT_VARIANT="$kb"
+		kb=$(xkbopt XkbOptions); [ -n "$kb" ] && export XKB_DEFAULT_OPTIONS="$kb"
+	fi
+fi
+
 # NVIDIA driver (open or closed kernel module); skipped when it is not loaded.
 if [ -e /proc/driver/nvidia/version ]; then
 	export GBM_BACKEND=nvidia-drm __GLX_VENDOR_LIBRARY_NAME=nvidia LIBVA_DRIVER_NAME=nvidia
