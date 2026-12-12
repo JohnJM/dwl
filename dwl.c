@@ -1093,8 +1093,9 @@ cleanupmon(struct wl_listener *listener, void *data)
 			wlr_layer_surface_v1_destroy(l->layer_surface);
 	}
 
-	for (i = 0; i < LENGTH(m->pool); i++)
-		wlr_buffer_drop(&m->pool[i]->base);
+	for (i = 0; i < LENGTH(m->pool); i++) /* bufmon() fills them lazily */
+		if (m->pool[i])
+			wlr_buffer_drop(&m->pool[i]->base);
 
 	drwl_setimage(m->drw, NULL);
 	drwl_destroy(m->drw);
