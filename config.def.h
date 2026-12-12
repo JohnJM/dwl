@@ -237,8 +237,8 @@ static const Key keys[] = {
 	TAGKEYS(                     XKB_KEY_9,           8), /* as in dwm: MOD+9 views the previous tagset, the rest are no-ops */
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_q,           quit,             {0} },
 
-	/* Ctrl-Alt-Backspace and Ctrl-Alt-Fx used to be handled by X server */
-	{ WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT,XKB_KEY_BackSpace, quit, {0} },
+	/* Ctrl-Alt-Fx used to be handled by the X server. Ctrl-Alt-Backspace is
+	 * not bound: Xorg's zap is off by default and dwm has no such binding */
 	/* Ctrl-Alt-Fx is used to switch to another VT, if you don't know what a VT is
 	 * do not remove them.
 	 */
