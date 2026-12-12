@@ -1996,6 +1996,8 @@ void
 focusmon(const Arg *arg)
 {
 	int i = 0, nmons = wl_list_length(&mons);
+	if (!selmon) /* every output disabled; dirtomon() needs selmon */
+		return;
 	if (nmons) {
 		do /* don't switch to disabled mons */
 			selmon = dirtomon(arg->i);
@@ -3597,6 +3599,8 @@ tileresize(Client *c, struct wlr_box geo)
 void
 togglebar(const Arg *arg)
 {
+	if (!selmon)
+		return;
 	wlr_scene_node_set_enabled(&selmon->scene_buffer->node,
 		!selmon->scene_buffer->node.enabled);
 	arrangelayers(selmon);
