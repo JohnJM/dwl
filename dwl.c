@@ -2363,6 +2363,7 @@ mapnotify(struct wl_listener *listener, void *data)
 	Client *p = NULL;
 	Client *w, *c = wl_container_of(listener, c, map);
 	Monitor *m;
+	struct wlr_box box;
 	int i;
 
 	struct wlr_ext_foreign_toplevel_handle_v1_state foreign_toplevel_state = {
@@ -2430,6 +2431,18 @@ mapnotify(struct wl_listener *listener, void *data)
 		setmon(c, p->mon, p->tags);
 	} else {
 		applyrules(c);
+	}
+	/* as dwm's manage(): a new floating client starts inside its monitor's
+	 * window area (not over the bar), moved back if it would overflow */
+	if (c->mon && c->isfloating && !c->isfullscreen) {
+		box = c->geom;
+		if (box.x + box.width > c->mon->w.x + c->mon->w.width)
+			box.x = c->mon->w.x + c->mon->w.width - box.width;
+		if (box.y + box.height > c->mon->w.y + c->mon->w.height)
+			box.y = c->mon->w.y + c->mon->w.height - box.height;
+		box.x = MAX(box.x, c->mon->w.x);
+		box.y = MAX(box.y, c->mon->w.y);
+		resize(c, box, 0);
 	}
 	drawbars();
 
