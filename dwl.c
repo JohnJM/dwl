@@ -3621,6 +3621,7 @@ togglesticky(const Arg *arg)
 		return;
 
 	setsticky(c, !c->issticky);
+	arrange(selmon); /* as dwm's togglesticky() */
 }
 
 void
