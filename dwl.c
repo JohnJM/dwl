@@ -2534,6 +2534,7 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 		double dx_unaccel, double dy_unaccel)
 {
 	int nx, ny;
+	struct wlr_box box;
 	double sx = 0, sy = 0, sx_confined, sy_confined;
 	Client *c = NULL, *w = NULL;
 	LayerSurface *l = NULL, *focusedl = NULL;
@@ -2613,12 +2614,28 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 			ny = selmon->w.y;
 		else if (abs((selmon->w.y + selmon->w.height) - (ny + grabc->geom.height)) < (int)snap)
 			ny = selmon->w.y + selmon->w.height - grabc->geom.height;
-		resize(grabc, (struct wlr_box){.x = nx, .y = ny,
-			.width = grabc->geom.width, .height = grabc->geom.height}, 1);
+		/* as dwm's movemouse(): a tiled window floats once it would move
+		 * more than snap; in the floating layout it just moves */
+		if (!grabc->isfloating && selmon->lt[selmon->sellt]->arrange
+				&& (abs(nx - grabc->geom.x) > (int)snap || abs(ny - grabc->geom.y) > (int)snap))
+			setfloating(grabc, 1);
+		if (!selmon->lt[selmon->sellt]->arrange || grabc->isfloating)
+			resize(grabc, (struct wlr_box){.x = nx, .y = ny,
+				.width = grabc->geom.width, .height = grabc->geom.height}, 1);
 		return;
 	} else if (cursor_mode == CurResize) {
-		resize(grabc, (struct wlr_box){.x = grabc->geom.x, .y = grabc->geom.y,
-			.width = (int)round(cursor->x) - grabc->geom.x, .height = (int)round(cursor->y) - grabc->geom.y}, 1);
+		box = (struct wlr_box){.x = grabc->geom.x, .y = grabc->geom.y,
+			.width = (int)round(cursor->x) - grabc->geom.x,
+			.height = (int)round(cursor->y) - grabc->geom.y};
+		/* as dwm's resizemouse(): a tiled window floats once its size
+		 * would change by more than snap while it still fits the monitor */
+		if (!grabc->isfloating && selmon->lt[selmon->sellt]->arrange
+				&& box.width <= selmon->w.width && box.height <= selmon->w.height
+				&& (abs(box.width - grabc->geom.width) > (int)snap
+				|| abs(box.height - grabc->geom.height) > (int)snap))
+			setfloating(grabc, 1);
+		if (!selmon->lt[selmon->sellt]->arrange || grabc->isfloating)
+			resize(grabc, box, 1);
 		return;
 	}
 
@@ -2655,8 +2672,8 @@ moveresize(const Arg *arg)
 	if (!grabc || client_is_unmanaged(grabc) || grabc->isfullscreen)
 		return;
 
-	/* Float the window and tell motionnotify to grab it */
-	setfloating(grabc, 1);
+	/* Tell motionnotify to grab it. As in dwm, a tiled window is floated
+	 * only once the pointer has moved it more than snap */
 	switch (cursor_mode = arg->ui) {
 	case CurMove:
 		grabcx = (int)round(cursor->x) - grabc->geom.x;
