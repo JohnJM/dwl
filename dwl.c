@@ -641,8 +641,13 @@ applyrules(Client *c)
 	if (enableautoswallow && !c->noswallow &&
 			(client_is_x11(c) || !c->surface.xdg->initial_commit)) {
 		Client *p = termforwin(c);
-		if (p)
+		if (p) {
+			/* as dwm's swallow(): the window takes the terminal's place,
+			 * on its monitor with its tags, not the rule's or the view's */
+			mon = p->mon ? p->mon : mon;
+			newtags = p->tags;
 			swallow(c, p);
+		}
 	}
 	setmon(c, mon, newtags);
 }
@@ -3527,8 +3532,8 @@ swallow(Client *c, Client *toswallow)
 	if (toswallow && !c->swallowing) {
 		c->swallowing = toswallow;
 		toswallow->swallowedby = c;
-		toswallow->mon = c->mon;
-		toswallow->mon = c->mon;
+		if (c->mon) /* a new client gets its monitor after this, from setmon() */
+			toswallow->mon = c->mon;
 		wl_list_remove(&c->link);
 		wl_list_insert(&c->swallowing->link, &c->link);
 		wl_list_remove(&c->flink);
@@ -3537,7 +3542,8 @@ swallow(Client *c, Client *toswallow)
 		c->tags = toswallow->tags;
 		c->isfloating = toswallow->isfloating;
 		c->geom = toswallow->geom;
-		setfullscreen(toswallow, 0);
+		if (toswallow->isfullscreen)
+			setfullscreen(toswallow, 0);
 	}
 
 	/* Unswallow */
