@@ -3016,20 +3016,13 @@ setsticky(Client *c, int sticky)
 void
 setlayout(const Arg *arg)
 {
-	const Layout *old;
-
-	if (!selmon)
+	/* as in dwm: a NULL layout does nothing (no toggle to the previous
+	 * layout, sellt never changes), picking the current layout is a no-op,
+	 * and without a client the arrange is skipped, so the manual choice
+	 * survives until the next arrange (e.g. the next window mapping) */
+	if (!selmon || !arg || !arg->v || arg->v == selmon->lt[selmon->sellt])
 		return;
-	old = selmon->lt[selmon->sellt];
-	if (!arg || !arg->v || arg->v != selmon->lt[selmon->sellt])
-		selmon->sellt ^= 1;
-	if (arg && arg->v)
-		selmon->lt[selmon->sellt] = (Layout *)arg->v;
-	/* as in dwm: picking the current layout is a no-op, and without a
-	 * client the arrange is skipped, so the manual choice survives until the
-	 * next arrange (e.g. the next window mapping) */
-	if (selmon->lt[selmon->sellt] == old)
-		return;
+	selmon->lt[selmon->sellt] = (Layout *)arg->v;
 	strncpy(selmon->ltsymbol, selmon->lt[selmon->sellt]->symbol, sizeof(selmon->ltsymbol));
 	selmon->manualswitch = 1;
 	if (focustop(selmon))
