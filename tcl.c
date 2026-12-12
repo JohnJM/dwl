@@ -31,20 +31,20 @@ tcl(Monitor *m)
 		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
 			continue;
 		if (i == 0) {
-			resize(c, (struct wlr_box){.x = n < 2 ? m->w.x : m->w.x + sw, .y = m->w.y,
-				.width = n == 0 ? m->w.width : mw, .height = m->w.height}, 0);
+			tileresize(c, (struct wlr_box){.x = n < 2 ? m->w.x : m->w.x + sw, .y = m->w.y,
+				.width = n == 0 ? m->w.width : mw, .height = m->w.height});
 		} else if (n > 1 && i <= n / 2) {
 			/* right column: the first n / 2 windows */
-			resize(c, (struct wlr_box){.x = m->w.x + mw + sw, .y = ry, .width = w,
-				.height = i == n / 2 ? m->w.y + m->w.height - ry : rh}, 0);
+			tileresize(c, (struct wlr_box){.x = m->w.x + mw + sw, .y = ry, .width = w,
+				.height = i == n / 2 ? m->w.y + m->w.height - ry : rh});
 			if (rh != m->w.height)
 				ry += rh;
 		} else {
 			/* left column (right of the master if it is the only other window;
 			 * dwm uses x = mw there, which is the same on a monitor at x = 0) */
 			j = i - 1 - (n > 1 ? n / 2 : 0);
-			resize(c, (struct wlr_box){.x = n == 1 ? m->w.x + mw : m->w.x, .y = ly, .width = w,
-				.height = j + 1 == (n + 1) / 2 ? m->w.y + m->w.height - ly : lh}, 0);
+			tileresize(c, (struct wlr_box){.x = n == 1 ? m->w.x + mw : m->w.x, .y = ly, .width = w,
+				.height = j + 1 == (n + 1) / 2 ? m->w.y + m->w.height - ly : lh});
 			if (lh != m->w.height)
 				ly += lh;
 		}

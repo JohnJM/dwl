@@ -58,7 +58,7 @@ fibonacci(Monitor *m, int s)
 			}
 			i++;
 		}
-		resize(c, (struct wlr_box){.x = nx, .y = ny, .width = nw, .height = nh}, 0);
+		tileresize(c, (struct wlr_box){.x = nx, .y = ny, .width = nw, .height = nh});
 	}
 }
 

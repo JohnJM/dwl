@@ -412,6 +412,7 @@ static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
 static Client *termforwin(Client *c);
 static void tile(Monitor *m);
+static void tileresize(Client *c, struct wlr_box geo);
 static void togglebar(const Arg *arg);
 static void togglefloating(const Arg *arg);
 static void togglesticky(const Arg *arg);
@@ -2367,15 +2368,21 @@ void
 monocle(Monitor *m)
 {
 	Client *c;
-	int n = 0;
+	int n = 0, v = 0;
 
 	wl_list_for_each(c, &clients, link) {
-		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
+		if (!VISIBLEON(c, m))
 			continue;
-		resize(c, m->w, 0);
+		v++;
+		if (c->isfloating || c->isfullscreen)
+			continue;
+		tileresize(c, m->w);
 		n++;
 	}
-	if (n)
+	/* like dwm, monoclesymbol is shown when any client is visible */
+	if (monoclesymbol && v)
+		snprintf(m->ltsymbol, LENGTH(m->ltsymbol), "%s", monoclesymbol);
+	else if (!monoclesymbol && n)
 		snprintf(m->ltsymbol, LENGTH(m->ltsymbol), "[%d]", n);
 	if ((c = focustop(m)))
 		wlr_scene_node_raise_to_top(&c->scene->node);
@@ -3381,7 +3388,7 @@ termforwin(Client *c)
 void
 tile(Monitor *m)
 {
-	unsigned int mw, my, ty;
+	unsigned int h, mw, my, ty;
 	int i, n = 0;
 	Client *c;
 
@@ -3392,24 +3399,42 @@ tile(Monitor *m)
 		return;
 
 	if (n > m->nmaster)
-		mw = m->nmaster ? (int)roundf(m->w.width * m->mfact) : 0;
+		mw = m->nmaster ? (unsigned int)(m->w.width * m->mfact) : 0;
 	else
 		mw = m->w.width;
+	/* gaps as in dwm: the master cell is gappx wider and rows advance by
+	 * h - gappx, so neighbours are gappx apart, like the screen edges */
 	i = my = ty = 0;
 	wl_list_for_each(c, &clients, link) {
 		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
 			continue;
 		if (i < m->nmaster) {
-			resize(c, (struct wlr_box){.x = m->w.x, .y = m->w.y + my, .width = mw,
-				.height = (m->w.height - my) / (MIN(n, m->nmaster) - i)}, 0);
-			my += c->geom.height;
+			h = (m->w.height - my) / (MIN(n, m->nmaster) - i);
+			tileresize(c, (struct wlr_box){.x = m->w.x, .y = m->w.y + my,
+				.width = mw + gappx, .height = h});
+			if (my + h - gappx < (unsigned int)m->w.height)
+				my += h - gappx;
 		} else {
-			resize(c, (struct wlr_box){.x = m->w.x + mw, .y = m->w.y + ty,
-				.width = m->w.width - mw, .height = (m->w.height - ty) / (n - i)}, 0);
-			ty += c->geom.height;
+			h = (m->w.height - ty) / (n - i);
+			tileresize(c, (struct wlr_box){.x = m->w.x + mw, .y = m->w.y + ty,
+				.width = m->w.width - mw, .height = h});
+			if (ty + h - gappx < (unsigned int)m->w.height)
+				ty += h - gappx;
 		}
 		i++;
 	}
+}
+
+void
+tileresize(Client *c, struct wlr_box geo)
+{
+	/* inset the layout cell by gappx on every side; kept out of resize(),
+	 * which is also called with c->geom and would shrink the window each time */
+	geo.x += (int)gappx;
+	geo.y += (int)gappx;
+	geo.width -= 2 * (int)gappx;
+	geo.height -= 2 * (int)gappx;
+	resize(c, geo, 0);
 }
 
 void
