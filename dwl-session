@@ -6,7 +6,8 @@
 #
 # - dwl's stdin is the FIFO $XDG_RUNTIME_DIR/dwl-status. Every line written
 #   to it becomes the bar status (see autostart.example).
-# - dwl runs $DWL_AUTOSTART (default ~/.config/dwl/autostart) with -s.
+# - dwl runs $DWL_AUTOSTART (default ~/.config/dwl/autostart) with -s, if it
+#   is an executable file; otherwise this says so and starts dwl without it.
 #   Programs started from it are ended by dwl when it exits.
 # - Output goes to ${XDG_STATE_HOME:-~/.local/state}/dwl.log. The log of the
 #   previous run is kept as dwl.log.old.
@@ -64,8 +65,23 @@ mkdir -p "$logdir" || die "cannot create log directory $logdir"
 
 autostart=${DWL_AUTOSTART:-${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart}
 
+: >"$log" || die "cannot write $log"
+
+# dwl runs the -s command with /bin/sh -c. The path goes through the
+# environment instead of into that command line, so spaces or quotes in it
+# need no escaping.
+set --
+if [ -f "$autostart" ] && [ -x "$autostart" ]; then
+	export DWL_AUTOSTART="$autostart"
+	set -- -s 'exec "$DWL_AUTOSTART"'
+else
+	msg="autostart $autostart is missing or not executable, starting dwl without it"
+	printf 'dwl-session: %s\n' "$msg" >&2
+	printf 'dwl-session: %s\n' "$msg" >>"$log"
+fi
+
 echo "$$" >"$pidfile" || die "cannot write $pidfile"
 
 # <> opens the FIFO read-write: the open does not block waiting for a writer,
 # and dwl never sees end-of-file when the status program exits or restarts.
-exec dwl ${DWL_DEBUG:+-d} -s "$autostart" <>"$fifo" >"$log" 2>&1
+exec dwl ${DWL_DEBUG:+-d} "$@" <>"$fifo" >>"$log" 2>&1
