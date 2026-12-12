@@ -9,6 +9,7 @@ static const int bypass_surface_visibility = 0;  /* 1 means idle inhibitors will
 static const unsigned int borderpx         = 1;  /* border pixel of windows */
 static const unsigned int gappx            = 5;  /* gap pixel around tiled windows */
 static const unsigned int snap             = 32; /* snap pixel */
+static const int monoclemode               = 2;  /* automatically switch to tiled mode after opening 2 windows */
 static const int showbar                   = 1; /* 0 means no bar */
 static const int topbar                    = 1; /* 0 means bottom bar */
 static const char *fonts[]                 = {"monospace:size=10"};

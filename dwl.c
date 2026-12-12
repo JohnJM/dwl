@@ -249,6 +249,7 @@ struct Monitor {
 	const Layout *lt[2];
 	unsigned int seltags;
 	unsigned int sellt;
+	int manualswitch;
 	uint32_t tagset[2];
 	float mfact;
 	int gamma_lut_changed;
@@ -641,6 +642,9 @@ void
 arrange(Monitor *m)
 {
 	Client *c;
+	const Layout *l;
+	void (*want)(Monitor *);
+	int n = 0, switched = 0;
 
 	if (!m->wlr_output->enabled)
 		return;
@@ -656,6 +660,29 @@ arrange(Monitor *m)
 
 	wlr_scene_node_set_enabled(&m->fullscreen_bg->node,
 			(c = focustop(m)) && c->isfullscreen);
+
+	/* layout autoswitch, ported from dwm: monocle below monoclemode visible
+	 * clients, tile from it. Like dwm's visibleclientcount() this counts
+	 * floating and fullscreen clients too. Only tile and monocle switch
+	 * (dwm excludes tcl, spiral, dwindle and float); layouts are found by
+	 * function, not index. Switches m, not selmon: windows can open on
+	 * another monitor. */
+	if (!m->manualswitch && (m->lt[m->sellt]->arrange == tile
+			|| m->lt[m->sellt]->arrange == monocle)) {
+		wl_list_for_each(c, &clients, link)
+			if (VISIBLEON(c, m))
+				n++;
+		want = n >= monoclemode ? tile : monocle;
+		for (l = layouts; l < END(layouts) && m->lt[m->sellt]->arrange != want; l++) {
+			if (l->arrange == want) {
+				m->lt[m->sellt] = l;
+				switched = 1;
+			}
+		}
+	}
+	/* dwm's reset condition (n < monoclemode || n >= monoclemode) is always
+	 * true, so a manual setlayout() only lasts for one arrange */
+	m->manualswitch = 0;
 
 	strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, sizeof(m->ltsymbol));
 
@@ -675,6 +702,8 @@ arrange(Monitor *m)
 
 	if (m->lt[m->sellt]->arrange)
 		m->lt[m->sellt]->arrange(m);
+	if (switched)
+		drawbar(m);
 	motionnotify(0, NULL, 0, 0, 0, 0);
 	checkidleinhibitor(NULL);
 }
@@ -2917,14 +2946,24 @@ setsticky(Client *c, int sticky)
 void
 setlayout(const Arg *arg)
 {
+	const Layout *old;
+
 	if (!selmon)
 		return;
+	old = selmon->lt[selmon->sellt];
 	if (!arg || !arg->v || arg->v != selmon->lt[selmon->sellt])
 		selmon->sellt ^= 1;
 	if (arg && arg->v)
 		selmon->lt[selmon->sellt] = (Layout *)arg->v;
+	/* as in dwm: picking the current layout is a no-op, and without a
+	 * client the arrange is skipped, so the manual choice survives until the
+	 * next arrange (e.g. the next window mapping) */
+	if (selmon->lt[selmon->sellt] == old)
+		return;
 	strncpy(selmon->ltsymbol, selmon->lt[selmon->sellt]->symbol, sizeof(selmon->ltsymbol));
-	arrange(selmon);
+	selmon->manualswitch = 1;
+	if (focustop(selmon))
+		arrange(selmon);
 	drawbar(selmon);
 }
 
