@@ -633,7 +633,7 @@ applyrules(Client *c)
 
 	c->isfloating |= client_is_float_type(c);
 	if (enableautoswallow && !c->noswallow && !c->isfloating &&
-			!c->surface.xdg->initial_commit) {
+			(client_is_x11(c) || !c->surface.xdg->initial_commit)) {
 		Client *p = termforwin(c);
 		if (p)
 			swallow(c, p);
