@@ -3039,7 +3039,7 @@ setmfact(const Arg *arg)
 	if (!arg || !selmon || !selmon->lt[selmon->sellt]->arrange)
 		return;
 	f = arg->f < 1.0f ? arg->f + selmon->mfact : arg->f - 1.0f;
-	if (f < 0.1 || f > 0.9)
+	if (f < 0.05 || f > 0.95) /* dwm's limits */
 		return;
 	selmon->mfact = f;
 	arrange(selmon);
