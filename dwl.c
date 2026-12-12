@@ -3758,6 +3758,10 @@ togglescratch(const Arg *arg)
 		}
 
 	if (found) {
+		/* a swallowed scratchpad terminal is shown by the window that
+		 * swallowed it: dwm's swallow() puts that window in its place */
+		if (c->swallowedby)
+			c = c->swallowedby;
 		c->tags = VISIBLEON(c, selmon) ? 0 : selmon->tagset[selmon->seltags];
 
 		focusclient(c->tags == 0 ? focustop(selmon) : c, 1);
