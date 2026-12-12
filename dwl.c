@@ -4201,7 +4201,10 @@ configurex11(struct wl_listener *listener, void *data)
 				.y = event->y - c->bw, .width = event->width + c->bw * 2,
 				.height = event->height + c->bw * 2}, 0);
 	} else {
-		arrange(c->mon);
+		/* as dwm's configurerequest(): a tiled client only gets its
+		 * current geometry back (dwm's configure()); no arrange, which
+		 * would consume a manual layout choice or switch the layout */
+		resize(c, c->geom, 0);
 	}
 }
 
