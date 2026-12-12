@@ -3343,6 +3343,10 @@ setup(void)
 void
 spawn(const Arg *arg)
 {
+	/* as dwm's dmenumon: open the menu on the selected output */
+	if (arg->v == menucmd && selmon)
+		snprintf(menumon, sizeof(menumon), "%s", selmon->wlr_output->name);
+
 	if (fork() == 0) {
 		close(STDIN_FILENO);
 		open("/dev/null", O_RDWR);
