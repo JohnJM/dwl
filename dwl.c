@@ -3603,9 +3603,14 @@ togglescratch(const Arg *arg)
 	Client *c;
 	unsigned int found = 0;
 
-	/* search for first window that matches the scratchkey */
+	if (!selmon)
+		return;
+
+	/* search for first window on selmon that matches the scratchkey; as in
+	 * dwm (which walks selmon->clients), a scratchpad on another monitor is
+	 * not found and a new one is spawned here */
 	wl_list_for_each(c, &clients, link)
-		if (c->scratchkey == ((char**)arg->v)[0][0]) {
+		if (c->mon == selmon && c->scratchkey == ((char**)arg->v)[0][0]) {
 			found = 1;
 			break;
 		}
