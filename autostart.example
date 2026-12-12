@@ -1,0 +1,22 @@
+#!/bin/sh
+# Example autostart for dwl-session.
+# Install: cp autostart.example ~/.config/dwl/autostart; chmod +x it.
+#
+# dwl-session runs this with dwl -s. Its output goes to dwl's log.
+# Every line written to $XDG_RUNTIME_DIR/dwl-status becomes the bar status.
+#
+# Everything started here is in dwl's process group, and dwl sends SIGTERM to
+# that group when it exits. Do not kill programs by name here: that would also
+# hit the copies running in an X session on another tty.
+
+# Let D-Bus and systemd activated services (portals, notifications) reach
+# this session.
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+
+# Status bar text.
+dwmblocks -d >"$XDG_RUNTIME_DIR/dwl-status" &
+
+# Notifications (notify-send).
+#mako &
+
+wait
