@@ -251,6 +251,7 @@ struct Monitor {
 	unsigned int seltags;
 	unsigned int sellt;
 	int manualswitch;
+	int showbar; /* per monitor as in dwm, toggled by togglebar() */
 	uint32_t tagset[2];
 	float mfact;
 	int gamma_lut_changed;
@@ -1535,6 +1536,7 @@ createmon(struct wl_listener *listener, void *data)
 
 	m->scene_buffer = wlr_scene_buffer_create(layers[LyrBottom], NULL);
 	m->scene_buffer->point_accepts_input = baracceptsinput;
+	m->showbar = showbar;
 	updatebar(m);
 
 	wl_list_insert(&mons, &m->link);
@@ -3675,8 +3677,8 @@ togglebar(const Arg *arg)
 {
 	if (!selmon)
 		return;
-	wlr_scene_node_set_enabled(&selmon->scene_buffer->node,
-		!selmon->scene_buffer->node.enabled);
+	selmon->showbar = !selmon->showbar;
+	wlr_scene_node_set_enabled(&selmon->scene_buffer->node, selmon->showbar);
 	arrangelayers(selmon);
 	drawbars();
 }
@@ -3997,7 +3999,7 @@ updatebar(Monitor *m)
 	m->b.width = rw;
 	m->b.real_width = (int)((float)m->b.width / m->wlr_output->scale);
 
-	wlr_scene_node_set_enabled(&m->scene_buffer->node, m->wlr_output->enabled ? showbar : 0);
+	wlr_scene_node_set_enabled(&m->scene_buffer->node, m->wlr_output->enabled ? m->showbar : 0);
 
 	for (i = 0; i < LENGTH(m->pool); i++)
 		if (m->pool[i]) {
