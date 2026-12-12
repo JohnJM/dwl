@@ -3570,20 +3570,24 @@ togglesticky(const Arg *arg)
 void
 toggleswallow(const Arg *arg)
 {
-	Client *c, *sel = focustop(selmon);
+	Client *c, *t = NULL, *sel = focustop(selmon);
 	if (!sel)
 		return;
 
 	if (sel->swallowing) {
 		swallow(sel, NULL);
 	} else {
+		/* next visible client in focus order, never sel itself */
 		wl_list_for_each(c, &sel->flink, flink) {
-			if (&c->flink == &fstack)
+			if (&c->flink == &fstack || c == sel)
 				continue; /* wrap past the sentinel node */
-			if (VISIBLEON(c, selmon))
-				break; /* found it */
+			if (VISIBLEON(c, selmon)) {
+				t = c; /* found it */
+				break;
+			}
 		}
-		swallow(sel, c);
+		if (t) /* else no other visible client: nothing to swallow */
+			swallow(sel, t);
 	}
 }
 
