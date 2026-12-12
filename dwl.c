@@ -635,7 +635,9 @@ applyrules(Client *c)
 	newtags &= TAGMASK;
 
 	c->isfloating |= client_is_float_type(c);
-	if (enableautoswallow && !c->noswallow && !c->isfloating &&
+	/* floating clients swallow too: dwm's swallowfloating test is never
+	 * reached (it requires noswallow, which already returned) */
+	if (enableautoswallow && !c->noswallow &&
 			(client_is_x11(c) || !c->surface.xdg->initial_commit)) {
 		Client *p = termforwin(c);
 		if (p)
