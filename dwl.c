@@ -2381,8 +2381,7 @@ mapnotify(struct wl_listener *listener, void *data)
 {
 	/* Called when the surface is mapped, or ready to display on-screen. */
 	Client *p = NULL;
-	Client *w, *c = wl_container_of(listener, c, map);
-	Monitor *m;
+	Client *c = wl_container_of(listener, c, map);
 	struct wlr_box box;
 	int i;
 
@@ -2413,7 +2412,7 @@ mapnotify(struct wl_listener *listener, void *data)
 			focusclient(c, 1);
 			exclusive_focus = c;
 		}
-		goto unset_fullscreen;
+		goto mapped;
 	}
 
 	for (i = 0; i < 4; i++) {
@@ -2466,13 +2465,8 @@ mapnotify(struct wl_listener *listener, void *data)
 	}
 	drawbars();
 
-unset_fullscreen:
-	m = c->mon ? c->mon : xytomon(c->geom.x, c->geom.y);
-	wl_list_for_each(w, &clients, link) {
-		if (w != c && w != p && w->isfullscreen && m == w->mon && (w->tags & c->tags))
-			setfullscreen(w, 0);
-	}
-
+mapped:
+	/* as dwm's manage(): fullscreen clients stay fullscreen */
 	mapping = 0;
 	if (c->mon) /* dwm's single arrange in manage() consumes the flag */
 		c->mon->manualswitch = 0;
