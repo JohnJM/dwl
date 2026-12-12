@@ -12,6 +12,9 @@ static const unsigned int snap             = 32; /* snap pixel */
 static const int monoclemode               = 2;  /* automatically switch to tiled mode after opening 2 windows */
 static const int showbar                   = 1; /* 0 means no bar */
 static const int topbar                    = 1; /* 0 means bottom bar */
+static const int horizpadbar               = 0; /* horizontal padding for statusbar */
+static const int vertpadbar                = 2; /* vertical padding for statusbar */
+static const int statusallmons             = 1; /* 0 means status only on the selected monitor */
 static const char *fonts[]                 = {"monospace:size=10"};
 static const float rootcolor[]             = COLOR(0x000000ff);
 /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
