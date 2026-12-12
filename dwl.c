@@ -4041,6 +4041,11 @@ xytonode(double x, double y, struct wlr_surface **psurface,
 	}
 
 	if (psurface) *psurface = surface;
+	/* toplevel_from_wlr_surface() leaves them untouched when it finds
+	 * nothing; callers must not see a stale client (buttonpress() reuses
+	 * c as a list iterator, moveresize() passes the old grabc) */
+	if (pc) *pc = NULL;
+	if (pl) *pl = NULL;
 	toplevel_from_wlr_surface(surface, pc, pl);
 }
 
