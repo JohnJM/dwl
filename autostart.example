@@ -12,8 +12,9 @@
 # the copies running in an X session on another tty.
 
 # Let D-Bus and systemd activated services (portals, notifications) reach
-# this session.
-dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+# this session. Leave it commented while an X session runs on another tty:
+# both share one user manager, and this would point its services here.
+#dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
 
 # Status bar text.
 dwmblocks -d >"$XDG_RUNTIME_DIR/dwl-status" &
