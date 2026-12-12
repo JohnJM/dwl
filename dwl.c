@@ -942,7 +942,8 @@ buttonpress(struct wl_listener *listener, void *data)
 			(buffer = wlr_scene_buffer_from_node(node)) && buffer == selmon->scene_buffer) {
 			cx = (cursor->x - selmon->m.x) * selmon->wlr_output->scale;
 			wl_list_for_each(c, &clients, link) {
-				if (c->mon != selmon)
+				/* as drawbar(): a swallowed client occupies no tag */
+				if (c->mon != selmon || c->swallowedby)
 					continue;
 				occ |= c->tags == TAGMASK ? 0 : c->tags;
 			}
@@ -1877,7 +1878,9 @@ drawbar(Monitor *m)
 	}
 
 	wl_list_for_each(c, &clients, link) {
-		if (c->mon != m)
+		/* a swallowed client is hidden, like the terminal dwm's swallow()
+		 * detaches: it occupies no tag (buttonpress() must match) */
+		if (c->mon != m || c->swallowedby)
 			continue;
 		occ |= c->tags == TAGMASK ? 0 : c->tags;
 		if (c->isurgent)
