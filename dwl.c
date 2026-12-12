@@ -630,6 +630,8 @@ applyrules(Client *c)
 			}
 		}
 	}
+	/* as in dwm, out-of-range rule tags fall back to the current view */
+	newtags &= TAGMASK;
 
 	c->isfloating |= client_is_float_type(c);
 	if (enableautoswallow && !c->noswallow && !c->isfloating &&
