@@ -503,6 +503,7 @@ static struct wlr_output_layout *output_layout;
 static struct wlr_box sgeom;
 static struct wl_list mons;
 static Monitor *selmon;
+static Monitor *ptrmon; /* monitor the pointer is on, see motionnotify() */
 static int consumed[KEY_MAX + 1];
 
 static char stext[1024];
@@ -977,7 +978,7 @@ buttonpress(struct wl_listener *listener, void *data)
 			wlr_seat_pointer_clear_focus(seat);
 			motionnotify(0, NULL, 0, 0, 0, 0);
 			/* Drop the window off on its new monitor */
-			selmon = xytomon(cursor->x, cursor->y);
+			selmon = ptrmon = xytomon(cursor->x, cursor->y);
 			setmon(grabc, selmon, 0);
 			grabc = NULL;
 			return;
@@ -1146,6 +1147,8 @@ closemon(Monitor *m)
 	 * move closed monitor's clients to the focused one */
 	Client *c;
 	int i = 0, nmons = wl_list_length(&mons);
+	if (ptrmon == m)
+		ptrmon = NULL;
 	if (!nmons) {
 		selmon = NULL;
 	} else if (m == selmon) {
@@ -2528,6 +2531,7 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 	double sx = 0, sy = 0, sx_confined, sy_confined;
 	Client *c = NULL, *w = NULL;
 	LayerSurface *l = NULL, *focusedl = NULL;
+	Monitor *m;
 	struct wlr_surface *surface = NULL;
 	struct wlr_pointer_constraint_v1 *constraint;
 
@@ -2571,9 +2575,20 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 		wlr_cursor_move(cursor, device, dx, dy);
 		wlr_idle_notifier_v1_notify_activity(idle_notifier, seat);
 
-		/* Update selmon (even while dragging a window) */
-		if (sloppyfocus)
-			selmon = xytomon(cursor->x, cursor->y);
+		/* as dwm's motionnotify(): selmon changes only when the pointer
+		 * crosses to another monitor, and focus goes to that monitor's top
+		 * client (dwm's focus(NULL)). Not while a button is held or a window
+		 * is grabbed, like dwm under its pointer grab: buttonpress() sets
+		 * ptrmon when a grab ends, a press-drag crossing counts at the next
+		 * motion after the release */
+		if (sloppyfocus && cursor_mode == CurNormal
+				&& (m = xytomon(cursor->x, cursor->y)) && m != ptrmon) {
+			ptrmon = m;
+			if (m != selmon) {
+				selmon = m;
+				focusclient(focustop(selmon), 0);
+			}
+		}
 	}
 
 	/* Update drag icon's position */
@@ -2767,6 +2782,7 @@ pointerfocus(Client *c, LayerSurface *l, struct wlr_surface *surface, double sx,
 		uint32_t time)
 {
 	struct timespec now;
+	Monitor *m;
 
 	if (surface != seat->pointer_state.focused_surface && sloppyfocus && time) {
 		if (c && (!client_is_unmanaged(c) || client_wants_focus(c))) {
@@ -2774,6 +2790,11 @@ pointerfocus(Client *c, LayerSurface *l, struct wlr_surface *surface, double sx,
 		} else if (l && l->layer_surface->current.keyboard_interactive) {
 			focusclient(NULL, 0);
 			client_notify_enter(l->layer_surface->surface, wlr_seat_get_keyboard(seat));
+		} else if (!c && (m = xytomon(cursor->x, cursor->y)) && m != selmon) {
+			/* as dwm's enternotify() on the root window or a bar: leaving
+			 * a window for the empty area of another monitor selects it */
+			selmon = m;
+			focusclient(focustop(selmon), 0);
 		}
 	}
 
@@ -2933,7 +2954,7 @@ run(char *startup_cmd)
 
 	/* At this point the outputs are initialized, choose initial selmon based on
 	 * cursor position, and set default cursor image */
-	selmon = xytomon(cursor->x, cursor->y);
+	selmon = ptrmon = xytomon(cursor->x, cursor->y);
 
 	/* TODO hack to get cursor to display in its initial location (100, 100)
 	 * instead of (0, 0) and then jumping. Still may not be fully
