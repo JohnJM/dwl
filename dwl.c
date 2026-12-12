@@ -1405,9 +1405,11 @@ createmon(struct wl_listener *listener, void *data)
 	/* This event is raised by the backend when a new output (aka a display or
 	 * monitor) becomes available. */
 	struct wlr_output *wlr_output = data;
-	struct wlr_output_mode *mode = wl_container_of(wlr_output->modes.next, mode, link);
+	struct wlr_output_mode *mode, *best = NULL, *preferred;
 	const MonitorRule *r;
 	size_t i;
+	int j, custom = 0;
+	int32_t w, h, rate;
 	struct wlr_output_state state;
 	Monitor *m;
 
@@ -1421,6 +1423,7 @@ createmon(struct wl_listener *listener, void *data)
 		wl_list_init(&m->layers[i]);
 
 	wlr_output_state_init(&state);
+	preferred = wlr_output_preferred_mode(wlr_output);
 	/* Initialize monitor state using configured rules */
 	m->tagset[0] = m->tagset[1] = 1;
 	for (r = monrules; r < END(monrules); r++) {
@@ -1435,21 +1438,57 @@ createmon(struct wl_listener *listener, void *data)
 			wlr_output_state_set_scale(&state, r->scale);
 			wlr_output_state_set_transform(&state, r->rr);
 
-			wlr_output_state_set_adaptive_sync_enabled(&state, r->adaptive);
+			if (r->adaptive)
+				wlr_output_state_set_adaptive_sync_enabled(&state, 1);
 
-			if(r->mode == -1)
-				wlr_output_state_set_custom_mode(&state, r->resx, r->resy,
-				(int) (r->rate > 0 ? r->rate * 1000 : 0));
-			else if (!wl_list_empty(&wlr_output->modes)) {
-				for (int j = 0; j < r->mode; j++) {
-					mode = wl_container_of(mode->link.next, mode, link);
+			/* mode choice, see the monrules comment in config.def.h */
+			rate = r->rate > 0 ? (int32_t)lroundf(r->rate * 1000) : 0;
+			if (r->mode == -1) {
+				if (r->resx > 0 && r->resy > 0) {
+					wlr_output_state_set_custom_mode(&state, r->resx, r->resy, rate);
+					custom = 1;
+				} else {
+					wlr_log(WLR_ERROR, "%s: custom mode needs resx and resy, "
+							"using the preferred mode", wlr_output->name);
 				}
-				wlr_output_state_set_mode(&state, mode);
+			} else if (r->mode > 0) {
+				j = 0;
+				wl_list_for_each(mode, &wlr_output->modes, link) {
+					if (j++ == r->mode) {
+						best = mode;
+						break;
+					}
+				}
+				if (!best)
+					wlr_log(WLR_ERROR, "%s: mode index %d out of range, "
+							"using the preferred mode", wlr_output->name, r->mode);
+			} else if ((r->resx > 0 && r->resy > 0) || rate > 0) {
+				/* matching size (the preferred one if resx/resy are 0) with
+				 * the closest refresh, or the highest refresh if rate is 0 */
+				w = r->resx > 0 && r->resy > 0 ? r->resx : preferred ? preferred->width : 0;
+				h = r->resx > 0 && r->resy > 0 ? r->resy : preferred ? preferred->height : 0;
+				wl_list_for_each(mode, &wlr_output->modes, link) {
+					if (mode->width != w || mode->height != h)
+						continue;
+					if (!best || (rate > 0
+							? abs(mode->refresh - rate) < abs(best->refresh - rate)
+							: mode->refresh > best->refresh))
+						best = mode;
+				}
+				if (!best)
+					wlr_log(WLR_ERROR, "%s: no %dx%d mode, using the preferred mode",
+							wlr_output->name, w, h);
 			}
 
 			break;
 		}
 	}
+
+	/* The mode is a tuple of (width, height, refresh rate), and each
+	 * monitor supports only a specific set of modes. Unless a monitor rule
+	 * asked for a usable mode, pick the monitor's preferred mode. */
+	if (!custom)
+		wlr_output_state_set_mode(&state, best ? best : preferred);
 
 	/* Set up event listeners */
 	LISTEN(&wlr_output->events.frame, &m->frame, rendermon);
@@ -1457,6 +1496,12 @@ createmon(struct wl_listener *listener, void *data)
 	LISTEN(&wlr_output->events.request_state, &m->request_state, requestmonstate);
 
 	wlr_output_state_set_enabled(&state, 1);
+	/* adaptive sync is optional: drop it rather than fail the whole commit */
+	if ((state.committed & WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED)
+			&& !wlr_output_test_state(wlr_output, &state)) {
+		wlr_log(WLR_ERROR, "%s: adaptive sync rejected, leaving it off", wlr_output->name);
+		state.committed &= ~(uint32_t)WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED;
+	}
 	wlr_output_commit_state(wlr_output, &state);
 	wlr_output_state_finish(&state);
 

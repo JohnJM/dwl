@@ -64,13 +64,20 @@ static const char *monoclesymbol = NULL;
  * https://gitlab.freedesktop.org/xorg/xserver/-/issues/899 */
 static const MonitorRule monrules[] = {
 	/* name       mfact nmaster scale layout       rotate/reflect              x  y  resx resy rate mode adaptive*/
-	/* example of a HiDPI laptop monitor at 120Hz: { "eDP-1",    0.5f,  1,      2,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, 0, 0, 0, 0, 120.000f, 1, 1}, */
+	/* example of a HiDPI laptop monitor at 120Hz: { "eDP-1",    0.5f,  1,      2,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, 0, 0, 0, 0, 120.000f, 0, 0}, */
 	/*
-	* mode let's the user decide on how dwl should implement the modes:
-	* -1 Sets a custom mode following the users choice
-	* All other number's set the mode at the index n, 0 is the standard mode; see wlr-randr
+	* mode chooses how resx, resy and rate are used:
+	*  0 with resx, resy and rate all 0: the output's preferred mode
+	*  0 otherwise: a listed mode of size resx x resy (the preferred size if
+	*    resx/resy are 0) with the refresh closest to rate (the highest if
+	*    rate is 0); the preferred mode if no listed mode has that size
+	* -1 a custom mode resx x resy at rate (needs resx and resy)
+	* >0 the mode at that index of the output's mode list (0-based, in
+	*    wlr-randr order); the preferred mode if out of range
+	* adaptive 1 asks for adaptive sync (VRR); it is left off if the output
+	* rejects it
 	*/
-	{ NULL,       0.55f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, -1, -1, 0, 0, 0.0f, 0 ,1},
+	{ NULL,       0.55f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, -1, -1, 0, 0, 0.0f, 0, 0},
 	/* default monitor rule: can be changed but cannot be eliminated; at least one monitor rule must exist */
 };
 
