@@ -2712,14 +2712,20 @@ outputmgrtest(struct wl_listener *listener, void *data)
 pid_t
 parentpid(pid_t pid)
 {
-	unsigned int v = 0;
+	/* /proc/<pid>/stat is "pid (comm) state ppid ...", and comm may hold
+	 * spaces and parentheses, so parse from the last ')' */
+	int v = 0;
+	size_t n;
 	FILE *f;
-	char buf[256];
-	snprintf(buf, sizeof(buf) - 1, "/proc/%u/stat", (unsigned)pid);
+	char buf[512], *p;
+	snprintf(buf, sizeof(buf), "/proc/%u/stat", (unsigned)pid);
 	if (!(f = fopen(buf, "r")))
 		return 0;
-	fscanf(f, "%*u %*s %*c %u", &v);
+	n = fread(buf, 1, sizeof(buf) - 1, f);
 	fclose(f);
+	buf[n] = '\0';
+	if (!(p = strrchr(buf, ')')) || sscanf(p + 1, " %*c %d", &v) != 1 || v < 0)
+		return 0;
 	return (pid_t)v;
 }
 
