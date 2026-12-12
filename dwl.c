@@ -1,6 +1,7 @@
 /*
  * See LICENSE file for copyright and license details.
  */
+#include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
 #include <libinput.h>
@@ -503,7 +504,7 @@ static struct wl_list mons;
 static Monitor *selmon;
 static int consumed[KEY_MAX + 1];
 
-static char stext[256];
+static char stext[1024];
 static struct wl_event_source *status_event_source;
 
 static const struct wlr_buffer_impl buffer_impl = {
@@ -559,6 +560,8 @@ static struct wlr_xwayland *xwayland;
 
 /* configuration, allows nested code to access above variables */
 #include "config.h"
+#define TAGCOUNT LENGTH(tags)
+_Static_assert(TAGCOUNT <= 31, "too many tags, TAGMASK needs LENGTH(tags) <= 31");
 
 /* attempt to encapsulate suck into one file */
 #include "client.h"
@@ -3310,24 +3313,76 @@ startdrag(struct wl_listener *listener, void *data)
 int
 statusin(int fd, unsigned int mask, void *data)
 {
-	char status[256];
+	/* Shows the last complete line read from fd. A partial trailing line
+	 * is kept in buf until its newline arrives. A line too long for buf is
+	 * shown cut at a UTF-8 character boundary and the rest of it dropped. */
+	static char buf[1024];
+	static size_t len;
+	static int skip; /* dropping the rest of an overlong line */
+	char *nl = NULL, *line = NULL, *p;
+	size_t linelen = 0, i, seq;
 	ssize_t n;
 
-	if (mask & WL_EVENT_ERROR)
-		die("status in event error");
-	if (mask & WL_EVENT_HANGUP)
+	n = read(fd, buf + len, sizeof(buf) - 1 - len);
+	if (n <= 0) {
+		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
+				&& !(mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)))
+			return 0;
+		/* EOF, hangup or error: stop watching fd so it cannot busy-loop */
 		wl_event_source_remove(status_event_source);
+		status_event_source = NULL;
+		if (n == 0 && len > 0 && !skip) { /* last line had no newline */
+			line = buf;
+			linelen = len;
+		}
+		len = 0;
+		skip = 0;
+		if (!line)
+			return 0;
+	} else {
+		len += (size_t)n;
+		if (skip) {
+			if (!(nl = memchr(buf, '\n', len))) {
+				len = 0;
+				return 0;
+			}
+			len -= (size_t)(nl + 1 - buf);
+			memmove(buf, nl + 1, len);
+			skip = 0;
+			nl = NULL;
+		}
+		for (p = buf + len; p > buf && !nl; p--)
+			if (p[-1] == '\n')
+				nl = p - 1;
+		if (nl) {
+			for (line = nl; line > buf && line[-1] != '\n'; line--);
+			linelen = (size_t)(nl - line);
+		} else if (len == sizeof(buf) - 1) {
+			/* overlong line: drop a trailing incomplete UTF-8 sequence */
+			for (i = len; i > 0 && ((unsigned char)buf[i - 1] & 0xc0) == 0x80; i--);
+			linelen = len;
+			if (i > 0 && (unsigned char)buf[i - 1] >= 0xc0) {
+				seq = (unsigned char)buf[i - 1] >= 0xf0 ? 4
+					: (unsigned char)buf[i - 1] >= 0xe0 ? 3 : 2;
+				if (i - 1 + seq > len)
+					linelen = i - 1;
+			}
+			line = buf;
+			skip = 1;
+		} else {
+			return 0; /* partial line, wait for the rest */
+		}
+	}
 
-	n = read(fd, status, sizeof(status) - 1);
-	if (n < 0 && errno != EWOULDBLOCK)
-		die("read:");
-
-	status[n] = '\0';
-	status[strcspn(status, "\n")] = '\0';
-
-	strncpy(stext, status, sizeof(stext));
+	memcpy(stext, line, linelen);
+	stext[linelen] = '\0';
+	if (nl) {
+		len -= (size_t)(nl + 1 - buf);
+		memmove(buf, nl + 1, len);
+	} else {
+		len = 0;
+	}
 	drawbars();
-
 	return 0;
 }
 
