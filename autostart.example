@@ -35,10 +35,19 @@ if command -v fcitx5 >/dev/null 2>&1; then
 	fi
 fi
 
-# Wallpaper: the picture feh last set under X (~/.fehbg), drawn by swaybg.
+# Wallpaper: the picture feh last set under X (~/.fehbg), drawn by swaybg
+# in the matching mode.
 if command -v swaybg >/dev/null 2>&1 && [ -r "$HOME/.fehbg" ]; then
-	img=$(sed -n "s/^feh .*'\(.*\)'[[:space:]]*\$/\1/p" "$HOME/.fehbg" | tail -n 1)
-	[ -f "$img" ] && swaybg -i "$img" -m fill &
+	fehline=$(grep -v '^[[:space:]]*#' "$HOME/.fehbg" | grep 'feh ' | tail -n 1)
+	img=$(printf '%s\n' "$fehline" | sed -n "s/.*'\(.*\)'[[:space:]]*\$/\1/p")
+	case $fehline in
+	*--bg-scale*) mode=stretch ;;
+	*--bg-max*) mode=fit ;;
+	*--bg-center*) mode=center ;;
+	*--bg-tile*) mode=tile ;;
+	*) mode=fill ;;
+	esac
+	[ -f "$img" ] && swaybg -i "$img" -m "$mode" -c 000000 &
 fi
 
 # Notifications (notify-send). Only one program per login can show them: with
