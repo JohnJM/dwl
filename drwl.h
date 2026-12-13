@@ -113,7 +113,15 @@ static Fnt *
 drwl_font_create(Drwl *drwl, size_t count,
 		const char *names[static count], const char *attributes)
 {
-	Fnt *font = fcft_from_name(count, names, attributes);
+	/* as Xft in dwm, which takes the first font that has the character:
+	 * draw ⚰, ☁ and the like from the emoji font, not as outline text */
+	struct fcft_font_options *opts = fcft_font_options_create();
+	Fnt *font;
+	if (opts)
+		opts->emoji_presentation = FCFT_EMOJI_PRESENTATION_EMOJI;
+	font = fcft_from_name2(count, names, attributes, opts);
+	if (opts)
+		fcft_font_options_destroy(opts);
 	if (drwl)
 		drwl_setfont(drwl, font);
 	return font;
