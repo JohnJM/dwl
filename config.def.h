@@ -84,8 +84,8 @@ static const MonitorRule monrules[] = {
 	* adaptive 1 asks for adaptive sync (VRR); it is left off if the output
 	* rejects it
 	*/
-	{ "HDMI-A-1", 0.65f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, 0,    0, 0,    0,    0.0f,   0, 0}, /* dwm monitor 0 */
-	{ "DP-2",     0.65f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, 1920, 0, 1920, 1080, 144.0f, 0, 0}, /* dwm monitor 1 */
+	{ "HDMI-A-1", 0.65f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, 1920, 0, 0,    0,    0.0f,   0, 0}, /* dwm monitor 0, on the right */
+	{ "DP-2",     0.65f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, 0,    0, 1920, 1080, 144.0f, 0, 0}, /* dwm monitor 1, on the left */
 	{ NULL,       0.65f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL, -1,  -1, 0,    0,    0.0f,   0, 0},
 	/* default monitor rule: can be changed but cannot be eliminated; at least one monitor rule must exist */
 };
