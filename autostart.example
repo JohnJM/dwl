@@ -19,7 +19,30 @@
 # Status bar text.
 dwmblocks -d >"$XDG_RUNTIME_DIR/dwl-status" &
 
-# Notifications (notify-send).
-#mako &
+# Input method (fcitx5, Ctrl+Space). One fcitx5 serves the whole login. If
+# the one of an X session on another tty is running, attach it to this
+# session (Wayland, and Xwayland for st) instead of replacing it.
+if command -v fcitx5 >/dev/null 2>&1; then
+	if pgrep -x fcitx5 >/dev/null 2>&1; then
+		for conn in "OpenWaylandConnection $WAYLAND_DISPLAY" "OpenX11Connection ${DISPLAY-}"; do
+			[ -n "${conn#* }" ] || continue
+			busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 \
+				"${conn%% *}" s "${conn#* }" ||
+				echo "autostart: fcitx5 ${conn%% *} failed" >&2
+		done
+	else
+		fcitx5 &
+	fi
+fi
+
+# Wallpaper: the picture feh last set under X (~/.fehbg), drawn by swaybg.
+if command -v swaybg >/dev/null 2>&1 && [ -r "$HOME/.fehbg" ]; then
+	img=$(sed -n "s/^feh .*'\(.*\)'[[:space:]]*\$/\1/p" "$HOME/.fehbg" | tail -n 1)
+	[ -f "$img" ] && swaybg -i "$img" -m fill &
+fi
+
+# Notifications (notify-send). Only one program per login can show them: with
+# an X session's dunst running, this one exits and that one keeps them.
+command -v dunst >/dev/null 2>&1 && dunst &
 
 wait
